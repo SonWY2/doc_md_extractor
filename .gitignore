@@ -1,0 +1,48 @@
+# 이 레포지토리 구성
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Excluded Reference Folders
+markitdown/
+docling/
+
+# Outputs and user files
+output/
+test_data/
+*.pdf
+*.docx
+*.xlsx
+*.pptx
+
+# Environments
+.env
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+.vscode/
+
+# Logs
+*.log
