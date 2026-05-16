@@ -1,0 +1,4 @@
+interface:
+  display_name: "Nasca Data Extractor"
+  short_description: "Extract Office, PDF, and YouTube sources to Markdown"
+  default_prompt: "Extract this input with the Nasca Data Extractor skill and return Markdown."

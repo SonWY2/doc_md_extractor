@@ -69,6 +69,20 @@ python main.py "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
 python main.py report.pdf --prefer-word --pdf-timeout 180
 ```
 
+기본 PDF 엔진은 Windows Native COM 기반 `win32`입니다. 암호화/DRM PDF는 항상 Word COM 경로로 처리되어야 하므로, `--password` 또는 `--prefer-word`가 전달되면 OpenDataLoader를 사용하지 않습니다.
+
+비암호화 PDF에서 구조화된 Markdown 품질을 높이고 싶다면 선택적으로 OpenDataLoader PDF를 사용할 수 있습니다. 이 경로는 기본 출력 포맷을 `markdown`으로 고정하며, JSON/HTML 같은 부가 산출물은 만들지 않습니다. 이 기능은 필수 의존성이 아니며 별도 설치가 필요합니다.
+```bash
+pip install opendataloader-pdf
+java -version  # Java 11+ 필요
+
+# OpenDataLoader만 사용
+python main.py report.pdf --pdf-engine opendataloader
+
+# OpenDataLoader를 먼저 시도하고 실패하면 기존 win32 경로로 폴백
+python main.py report.pdf --pdf-engine auto
+```
+
 ---
 
 ## 🏗 설계 및 아키텍처

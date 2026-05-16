@@ -45,6 +45,7 @@ class DataExtractor:
         youtube_languages: Optional[list] = None,
         prefer_word_for_pdf: bool = False,
         pdf_open_timeout_sec: int = 120,
+        pdf_engine: str = "win32",
     ):
         """
         Args:
@@ -55,6 +56,7 @@ class DataExtractor:
             prefer_word_for_pdf: If True, use Word (not Acrobat) to open PDFs.
             pdf_open_timeout_sec: Max seconds to wait for Word to open a PDF.
                                   0 = no timeout (not recommended for large files).
+            pdf_engine: PDF extraction engine: "win32", "opendataloader", or "auto".
         """
         self.output_dir = Path(output_dir)
         self.password = password
@@ -64,6 +66,7 @@ class DataExtractor:
             password=password,
             prefer_word=prefer_word_for_pdf,
             open_timeout_sec=pdf_open_timeout_sec,
+            pdf_engine=pdf_engine,
         )
         self._word = WordExtractor(password=password)
         self._ppt = PptExtractor(password=password)

@@ -22,6 +22,9 @@ Usage examples:
 
     # Use Word (not Acrobat) for PDFs with a 60-second timeout
     python main.py report.pdf --prefer-word --pdf-timeout 60
+
+    # Use OpenDataLoader for non-encrypted PDFs, falling back to win32 if needed
+    python main.py report.pdf --pdf-engine auto
 """
 import argparse
 import logging
@@ -109,6 +112,16 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--pdf-engine",
+        choices=["win32", "opendataloader", "auto"],
+        default="win32",
+        help=(
+            "PDF extraction engine (default: win32). "
+            "opendataloader is optional and only for non-encrypted PDFs; "
+            "auto tries opendataloader then falls back to win32."
+        ),
+    )
+    parser.add_argument(
         "--verbose", "-v",
         action="store_true",
         default=False,
@@ -131,6 +144,7 @@ def main():
         youtube_languages=args.languages,
         prefer_word_for_pdf=args.prefer_word,
         pdf_open_timeout_sec=args.pdf_timeout,
+        pdf_engine=args.pdf_engine,
     )
 
     # Override YouTube timestamp setting

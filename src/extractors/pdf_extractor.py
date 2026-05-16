@@ -10,6 +10,7 @@ configurable timeout (open_timeout_sec) can interrupt it.  If the timeout
 fires, WINWORD.EXE is force-killed and ExtractTimeoutError is raised.
 """
 import logging
+import importlib
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
@@ -36,12 +37,15 @@ class PdfExtractor(BaseExtractor):
     """
 
     SUPPORTED_EXTENSIONS = [".pdf"]
+    PDF_ENGINES = {"win32", "opendataloader", "auto"}
+    OPENDATALOADER_FORMAT = "markdown"
 
     def __init__(
         self,
         password: Optional[str] = None,
         prefer_word: bool = False,
         open_timeout_sec: int = 120,
+        pdf_engine: str = "win32",
     ):
         """
         Args:
@@ -49,19 +53,49 @@ class PdfExtractor(BaseExtractor):
             prefer_word: If True, skip Adobe Acrobat and use Word directly.
             open_timeout_sec: Maximum seconds to wait for Word to open the PDF.
                               0 means no timeout (not recommended for large files).
+            pdf_engine: PDF extraction engine: "win32", "opendataloader", or "auto".
         """
         super().__init__(password=password)
         self.prefer_word = prefer_word
         self.open_timeout_sec = open_timeout_sec
+        if pdf_engine not in self.PDF_ENGINES:
+            raise ValueError(
+                f"Unsupported PDF engine: {pdf_engine!r}. "
+                f"Expected one of: {', '.join(sorted(self.PDF_ENGINES))}."
+            )
+        self.pdf_engine = pdf_engine
 
     @property
     def supported_extensions(self) -> list[str]:
         return self.SUPPORTED_EXTENSIONS
 
     def extract(self, path: Path) -> str:
-        """Extract PDF text via COM, trying Acrobat then Word."""
+        """Extract PDF text using the configured engine."""
         abs_path = str(path.resolve())
-        logger.info("Extracting PDF: %s", abs_path)
+        logger.info("Extracting PDF: %s (engine=%s)", abs_path, self.pdf_engine)
+
+        # Password-protected/DRM PDFs must stay on the Windows-native Word path.
+        if self.password or self.prefer_word:
+            return self._extract_via_word_or_raise(abs_path)
+
+        if self.pdf_engine == "opendataloader":
+            return self._extract_via_opendataloader(abs_path)
+
+        if self.pdf_engine == "auto":
+            try:
+                return self._extract_via_opendataloader(abs_path)
+            except Exception as e:
+                logger.warning(
+                    "OpenDataLoader PDF extraction failed (%s), trying win32...",
+                    e,
+                )
+
+        return self._extract_via_win32(abs_path)
+
+    def _extract_via_win32(self, abs_path: str) -> str:
+        """Extract PDF text via COM, trying Acrobat then Word."""
+        if self.prefer_word:
+            return self._extract_via_word_or_raise(abs_path)
 
         if not self.prefer_word:
             try:
@@ -69,6 +103,10 @@ class PdfExtractor(BaseExtractor):
             except Exception as e:
                 logger.warning("Adobe Acrobat extraction failed (%s), trying Word...", e)
 
+        return self._extract_via_word_or_raise(abs_path)
+
+    def _extract_via_word_or_raise(self, abs_path: str) -> str:
+        """Extract PDF text via Word and normalize non-timeout failures."""
         try:
             return self._extract_via_word(abs_path)
         except ExtractTimeoutError:
@@ -76,9 +114,40 @@ class PdfExtractor(BaseExtractor):
         except Exception as e:
             logger.error("Word-based PDF extraction also failed: %s", e)
             raise RuntimeError(
-                f"Could not extract PDF '{path.name}'. "
+                f"Could not extract PDF '{Path(abs_path).name}'. "
                 "Ensure Adobe Acrobat or Microsoft Word (2013+) is installed."
             ) from e
+
+    def _extract_via_opendataloader(self, abs_path: str) -> str:
+        """Use the optional OpenDataLoader PDF package to produce Markdown."""
+        try:
+            runner = importlib.import_module("opendataloader_pdf.runner")
+        except ImportError as e:
+            raise RuntimeError(
+                "OpenDataLoader PDF support is optional. Install it with: "
+                "pip install opendataloader-pdf. Java 11+ must also be available."
+            ) from e
+
+        try:
+            output = runner.run_jar(
+                [
+                    abs_path,
+                    "--format",
+                    self.OPENDATALOADER_FORMAT,
+                    "--to-stdout",
+                    "--quiet",
+                ],
+                quiet=True,
+            )
+        except FileNotFoundError as e:
+            raise RuntimeError(
+                "OpenDataLoader PDF requires Java 11+ on PATH. "
+                "Install Java and retry, or use --pdf-engine win32."
+            ) from e
+        except Exception as e:
+            raise RuntimeError(f"OpenDataLoader PDF extraction failed: {e}") from e
+
+        return clean_text(output)
 
     # ------------------------------------------------------------------
     # Adobe Acrobat via COM
